@@ -2,9 +2,25 @@ const { Resend } = require("resend");
 
 const EXISTING_ROUTE = "Existing Client Referral Programme";
 const OPEN_ROUTE = "Open Referral and Trial Programme";
+const BOOKING_URL =
+  "https://outlook.office.com/book/TacassureBookings@sheaney.ie/s/p-v-cciapUqYMl3AGRYfKw2";
+const LINKEDIN_URL = "https://www.linkedin.com/company/tacassure";
+const PHONE_DISPLAY = "+44-3330-913-416";
 
 function text(value) {
   return String(value == null ? "" : value).trim();
+}
+
+function escapeHtml(value) {
+  return text(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function siteOrigin() {
+  return (process.env.SITE_URL || "https://tacassure.com").replace(/\/$/, "");
 }
 
 function firstName(fullName) {
@@ -134,20 +150,58 @@ function buildInternalEmail(body) {
   };
 }
 
+function signatureText() {
+  return [
+    "Sales Team | Tacassure",
+    "m: " + PHONE_DISPLAY,
+    "",
+    "Book your Consultation with Tacassure:",
+    BOOKING_URL,
+    "",
+    "Follow us on LinkedIn:",
+    LINKEDIN_URL
+  ].join("\n");
+}
+
+function signatureHtml() {
+  var logoUrl = siteOrigin() + "/assets/email/tacassure-signature.png";
+  return (
+    '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;color:#232b2b;">' +
+    "<tr><td style=\"padding:0 0 4px;font-size:15px;font-weight:700;color:#4554a6;\">Sales Team | Tacassure</td></tr>" +
+    '<tr><td style="padding:0 0 14px;font-size:14px;color:#232b2b;">m: <a href="tel:+443330913416" style="color:#232b2b;text-decoration:none;">' +
+    PHONE_DISPLAY +
+    "</a></td></tr>" +
+    '<tr><td style="padding:0 0 2px;line-height:0;font-size:0;">' +
+    '<img src="' +
+    logoUrl +
+    '" width="250" height="88" alt="Tacassure — Your Support, Our Guarantee" style="display:block;border:0;max-width:250px;height:auto;" />' +
+    "</td></tr>" +
+    '<tr><td style="padding:0 0 4px;font-size:14px;line-height:1.3;">' +
+    '<a href="' +
+    BOOKING_URL +
+    '" style="color:#4554a6;font-weight:700;text-decoration:underline;">Book your Consultation with Tacassure</a>' +
+    "</td></tr>" +
+    '<tr><td style="padding:0;font-size:14px;color:#232b2b;">Follow us on ' +
+    '<a href="' +
+    LINKEDIN_URL +
+    '" style="color:#4554a6;font-weight:700;text-decoration:underline;">LinkedIn</a>' +
+    "</td></tr>" +
+    "</table>"
+  );
+}
+
 function buildThankYouEmail(body) {
   var route = text(body.route);
   var referrerFirst = firstName(body.referrer_name);
   var refereeName = text(body.referee_name);
-  var rewardBlock =
+  var rewardText =
     route === EXISTING_ROUTE
-      ? [
-          "YOUR REFERRAL REWARD",
-          "As an existing client, you could earn 20 complimentary support hours for your first five successful referrals, subject to programme terms."
-        ]
-      : [
-          "YOUR REFERRAL REWARD",
-          "Once your referred business signs a contract with Tacassure, you'll receive a one-week trial of up to 20 complimentary support hours, subject to programme terms."
-        ];
+      ? "As an existing client, you could earn 20 complimentary support hours for your first five successful referrals, subject to programme terms."
+      : "Once your referred business signs a contract with Tacassure, you'll receive a one-week trial of up to 20 complimentary support hours, subject to programme terms.";
+  var closing =
+    route === EXISTING_ROUTE
+      ? "Thank you for your continued support!"
+      : "Thank you for helping us connect with more businesses!";
 
   var lines = [
     "Hi " + referrerFirst + ",",
@@ -162,22 +216,56 @@ function buildThankYouEmail(body) {
     line("Date Submitted", todayLabel()),
     line("Status", "Received – Pending Review"),
     "",
-    rewardBlock[0],
-    rewardBlock[1],
+    "YOUR REFERRAL REWARD",
+    rewardText,
     "",
     "We'll keep you updated on the progress.",
     "",
-    route === EXISTING_ROUTE
-      ? "Thank you for your continued support!"
-      : "Thank you for helping us connect with more businesses!",
+    closing,
     "",
     "Best regards,",
-    "The Tacassure Team"
+    "",
+    signatureText()
   ];
+
+  var html =
+    '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#232b2b;">' +
+    "<p style=\"margin:0 0 16px;\">Hi " +
+    escapeHtml(referrerFirst) +
+    ",</p>" +
+    "<p style=\"margin:0 0 16px;\">Thank you for referring <strong>" +
+    escapeHtml(refereeName) +
+    "</strong> to Tacassure!</p>" +
+    "<p style=\"margin:0 0 16px;\">We've received your referral, and our team will reach out to learn more about their needs.</p>" +
+    '<p style="margin:0 0 8px;font-weight:700;color:#4554a6;">REFEREE DETAILS</p>' +
+    '<ul style="margin:0 0 16px;padding-left:18px;">' +
+    "<li>Full Name: " +
+    escapeHtml(body.referee_name) +
+    "</li>" +
+    "<li>Company Name: " +
+    escapeHtml(body.referee_company) +
+    "</li>" +
+    "<li>Date Submitted: " +
+    escapeHtml(todayLabel()) +
+    "</li>" +
+    "<li>Status: Received – Pending Review</li>" +
+    "</ul>" +
+    '<p style="margin:0 0 8px;font-weight:700;color:#4554a6;">YOUR REFERRAL REWARD</p>' +
+    "<p style=\"margin:0 0 16px;\">" +
+    escapeHtml(rewardText) +
+    "</p>" +
+    "<p style=\"margin:0 0 16px;\">We'll keep you updated on the progress.</p>" +
+    "<p style=\"margin:0 0 16px;\">" +
+    escapeHtml(closing) +
+    "</p>" +
+    "<p style=\"margin:0;\">Best regards,</p>" +
+    signatureHtml() +
+    "</div>";
 
   return {
     subject: "Thank You for Your Referral – Tacassure",
-    text: lines.join("\n")
+    text: lines.join("\n"),
+    html: html
   };
 }
 
@@ -203,7 +291,7 @@ function readJson(req) {
   });
 }
 
-module.exports = async function handler(req, res) {
+async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
@@ -291,7 +379,8 @@ module.exports = async function handler(req, res) {
       from: from,
       to: [text(body.referrer_email)],
       subject: thankYou.subject,
-      text: thankYou.text
+      text: thankYou.text,
+      html: thankYou.html
     });
 
     if (thankYouResult.error) {
@@ -312,4 +401,7 @@ module.exports = async function handler(req, res) {
       })
     );
   }
-};
+}
+
+module.exports = handler;
+module.exports.buildThankYouEmail = buildThankYouEmail;
