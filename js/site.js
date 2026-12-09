@@ -13,6 +13,44 @@
     return Array.prototype.slice.call((root || document).querySelectorAll(sel));
   }
 
+  function initSamePageAnchors() {
+    document.addEventListener("click", function (event) {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+      var link = event.target.closest && event.target.closest("a[href]");
+      if (!link || (link.target && link.target !== "_self")) return;
+
+      var hash = link.hash;
+      if (!hash || hash === "#") return;
+
+      var url;
+      try {
+        url = new URL(link.href);
+      } catch (err) {
+        return;
+      }
+      if (url.origin !== window.location.origin || url.pathname !== window.location.pathname) return;
+
+      var target = document.getElementById(decodeURIComponent(hash.slice(1)));
+      if (!target) return;
+
+      event.preventDefault();
+      var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView({
+        behavior: reduce ? "auto" : "smooth",
+        block: "start"
+      });
+      if (window.history && window.history.pushState) {
+        window.history.pushState(null, "", hash);
+      }
+      if (event.detail === 0) {
+        if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+        target.focus({ preventScroll: true });
+      }
+    });
+  }
+
   function initNav() {
     var header = $("#site-header");
     var toggle = $("#nav-toggle");
@@ -560,6 +598,7 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     initBookingLinks();
+    initSamePageAnchors();
     initNav();
     initScrollSpy();
     initHeroCounters();
